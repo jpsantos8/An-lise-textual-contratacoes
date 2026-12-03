@@ -1,0 +1,75 @@
+name: Validar preparação dos dados Power BI
+
+on:
+  push:
+    branches:
+      - portfolio/powerbi-validacao
+    paths:
+      - "src/**"
+      - "requirements.txt"
+      - "contratacoes_sp_2025_S1.parquet"
+      - "contratacoes_sp_2026_S1.parquet"
+      - ".github/workflows/validar-powerbi.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "requirements.txt"
+      - "contratacoes_sp_2025_S1.parquet"
+      - "contratacoes_sp_2026_S1.parquet"
+      - ".github/workflows/validar-powerbi.yml"
+  workflow_dispatch:
+
+jobs:
+  preparar-dados:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependências
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Executar preparação dos dados
+        run: python src/preparar_dados_powerbi.py
+
+      - name: Validar arquivos exportados
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+
+          pasta = Path("dashboard/data")
+          esperados = [
+              "fato_contratacoes.csv",
+              "resumo_categorias.csv",
+              "resumo_periodos.csv",
+              "frequencia_termos.csv",
+          ]
+          for nome in esperados:
+              caminho = pasta / nome
+              assert caminho.exists(), f"Arquivo ausente: {nome}"
+              assert caminho.stat().st_size > 0, f"Arquivo vazio: {nome}"
+              tabela = pd.read_csv(caminho)
+              print(f"{nome}: {len(tabela):,} linhas, {len(tabela.columns)} colunas")
+          fato = pd.read_csv(pasta / "fato_contratacoes.csv")
+          assert {"periodo", "tipo_objeto", "categoria_servico"}.issubset(fato.columns)
+          print("\nTotais por período:")
+          print(fato.groupby("periodo").size().to_string())
+          print("\nClassificação por período:")
+          print(fato.groupby(["periodo", "tipo_objeto"]).size().to_string())
+          PY
+
+      - name: Publicar CSVs como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: dados-powerbi
+          path: dashboard/data/*.csv
+          retention-days: 14
