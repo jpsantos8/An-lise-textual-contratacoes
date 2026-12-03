@@ -10,6 +10,15 @@ on:
       - "contratacoes_sp_2025_S1.parquet"
       - "contratacoes_sp_2026_S1.parquet"
       - ".github/workflows/validar-powerbi.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "requirements.txt"
+      - "contratacoes_sp_2025_S1.parquet"
+      - "contratacoes_sp_2026_S1.parquet"
+      - ".github/workflows/validar-powerbi.yml"
   workflow_dispatch:
 
 jobs:
